@@ -1,0 +1,79 @@
+import hashlib,json,time,threading
+from urllib.parse import urlencode
+import requests,websocket
+
+class Hims:
+    def __init__(self,email,password):
+        self.email=email.strip(); self.digest=hashlib.md5((password+self.email.lower()).encode()).hexdigest()
+        self.s=requests.Session(); self.s.headers.update({'Content-Type':'application/json','timeZone':'Europe/Istanbul','appName':'Hims Charge','appVersion':'2.0.42'}); self.lock=threading.RLock(); self.token=None
+    def post(self,path,data,read=True):
+        for attempt in range(2 if read else 1):
+            r=self.s.post('https://www.aefa-ev.com'+path,json=data,timeout=15)
+            if r.status_code==401 and read and not attempt: self.login(); continue
+            r.raise_for_status(); j=r.json()
+            if j.get('result')==401 and read and not attempt: self.login(); continue
+            if j.get('result')!=200: raise RuntimeError('HIMS API error')
+            return j.get('data')
+    def login(self):
+        self.s.headers.pop('authorization',None)
+        d=self.post('/api/charge/login/pass',{'email':self.email,'pass':self.digest,'languageCode':'tr'},False)
+        self.token=d['authorization']; self.s.headers['authorization']=self.token
+    def connect(self):
+        with self.lock:
+            self.login(); devices=self.post('/api/charge/hardware/list',{})
+            if len(devices)!=1: raise RuntimeError('Exactly one device required')
+            self.sn=devices[0]['sn']; self.biz=devices[0]['bizId']
+    def settings(self):
+        return self.post('/api/charge/hardware/hardware/setting',{'sn':self.sn,'bizId':self.biz}) or {}
+    def ws(self,command,code):
+        w=websocket.create_connection('wss://www.aefa-ev.com/ws/?'+urlencode({'token':self.token}),timeout=12)
+        try:
+            w.settimeout(1); w.send(json.dumps({'type':'control','sn':self.sn,'command':command})); end=time.monotonic()+20; ping=time.monotonic()
+            while time.monotonic()<end:
+                if time.monotonic()-ping>=10: w.send('{"type":"ping"}'); ping=time.monotonic()
+                try: msg=w.recv()
+                except websocket.WebSocketTimeoutException: continue
+                if not msg: raise RuntimeError('Disconnected')
+                try: j=json.loads(msg)
+                except ValueError: continue
+                if not isinstance(j,dict) or j.get('type')!='reply' or str(j.get('sn'))!=str(self.sn): continue
+                a=j.get('returnArr')
+                if isinstance(a,list) and len(a)>=3 and str(a[2]).upper()==code and (code!='81' or len(a)>=32): return bytes.fromhex(''.join(a))
+            raise TimeoutError('No reply')
+        finally: w.close()
+    def live(self):
+        a=self.ws('AA0201','81'); n=lambda i:int.from_bytes(a[i:i+2],'big')
+        return dict(status=a[5],voltage=n(6),current=n(8)/10,current_l2=n(12)/10,current_l3=n(16)/10,power=n(20)/10,energy=n(22)/100,temperature=int.from_bytes(a[31:32],'big',signed=True),duration=a[18]*60+a[19])
+    def poll(self):
+        with self.lock:
+            try: d=self.live()
+            except Exception: self.login(); d=self.live()
+            try: s=self.settings()
+            except Exception: s={}
+            d.update(configured=s.get('chargeEl'),online=True); return d
+    def set_current(self,value,limit):
+        with self.lock:
+            if not 6<=value<=min(32,limit) or int(value)!=value: raise ValueError('Current limit')
+            s=self.settings()
+            if s.get('phasesNumber')!=1 or not s.get('hardwareOnline'): raise RuntimeError('Single phase online device required')
+            self.post('/api/charge/hardware/update/hardware/chargeel',{'type':1,'sn':self.sn,'el':int(value),'online':True,'phasesNumber':1},False)
+            for _ in range(4):
+                time.sleep(5); d=self.live()
+                if d['status']==7 and abs(d['current']-value)<=1: return
+            raise RuntimeError('Current not physically verified; check app')
+    def charge(self,start,limit):
+        with self.lock:
+            d=self.live()
+            if start and d['status']==7: return
+            if not start and d['status']!=7 and max(d['current'],d['current_l2'],d['current_l3'])<=.5: return
+            if start:
+                s=self.settings(); a=s.get('chargeEl')
+                if not s.get('hardwareOnline') or s.get('phasesNumber')!=1 or not isinstance(a,(int,float)) or not 6<=a<=limit: raise RuntimeError('Start blocked by current limit')
+            p=bytes([int(start)])+self.email.split('@')[0][:20].encode('ascii'); cmd=(bytes([0xaa,len(p)+2,0x14])+p).hex().upper()
+            try: self.ws(cmd,'94')
+            except Exception: pass # never resend a write
+            for _ in range(4):
+                time.sleep(5); d=self.live()
+                if start and d['status']==7: return
+                if not start and d['status']!=7 and max(d['current'],d['current_l2'],d['current_l3'])<=.5 and d['power']<=.1: return
+            raise RuntimeError('Charging state not verified')

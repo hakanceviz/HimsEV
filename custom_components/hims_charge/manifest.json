@@ -1,0 +1,16 @@
+{
+  "domain": "hims_charge",
+  "name": "HIMS Charge",
+  "version": "1.0.0",
+  "config_flow": true,
+  "iot_class": "cloud_polling",
+  "requirements": [
+    "websocket-client==1.8.0",
+    "requests"
+  ],
+  "codeowners": [
+    "@hakanceviz"
+  ],
+  "documentation": "https://github.com/hakanceviz/HimsEV",
+  "issue_tracker": "https://github.com/hakanceviz/HimsEV/issues"
+}
