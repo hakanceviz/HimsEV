@@ -15,13 +15,17 @@ class Coordinator(DataUpdateCoordinator):
     def limit(self): return self.entry.options.get('limit',self.entry.data['limit'])
     async def _async_update_data(self):
         try:
-            d=await self.hass.async_add_executor_job(self.api.poll)
-            try:
-                await self.history.observe(d)
-            except Exception:
-                logging.getLogger(__name__).exception('HIMS report storage failed; charging controls remain independent')
-            await self.smart.tick(d)
-            return d
+            async with self.smart.lock:
+                d=await self.hass.async_add_executor_job(self.api.poll)
+                try:
+                    await self.history.observe(d)
+                except Exception:
+                    logging.getLogger(__name__).exception('HIMS report storage failed; charging controls remain independent')
+                result=await self.smart.tick_locked(d)
+                if result is not d:
+                    try: await self.history.observe(result)
+                    except Exception: logging.getLogger(__name__).exception('HIMS final report storage failed')
+                return result
         except Exception as e: raise UpdateFailed(type(e).__name__) from None
 async def async_setup(hass,config):
     websocket_api.async_register_command(hass,history_command)

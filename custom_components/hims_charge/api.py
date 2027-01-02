@@ -88,11 +88,45 @@ class Hims:
             # Do not resend the write or report a failed service call merely because
             # telemetry is delayed. The normal poll confirms the result separately.
             self._current_request={'target':int(value),'limit':limit,'deadline':time.monotonic()+60,'status':'pending'}
+    def set_plug_charge(self, enabled, limit):
+        """Cloud plug-and-charge setting as used by the supplied HIMS application."""
+        with self.lock:
+            if not isinstance(enabled,bool):
+                raise ValueError('Invalid plug-and-charge value')
+            d=self.live()
+            if d['status']==7:
+                raise RuntimeError('Tak ve Şarj Et ayarını şarj başlamadan önce değiştirin.')
+            s=self.settings()
+            if not s.get('hardwareOnline') or s.get('phasesNumber')!=1:
+                raise RuntimeError('Çevrimiçi tek fazlı cihaz gerekli.')
+            # The app sends both flags with type=2. Preserve the unrelated
+            # protective-grounding flag verbatim; never infer or change it.
+            if type(s.get('isEarthing')) is not bool:
+                raise RuntimeError('Topraklama ayarı okunamadı; komut gönderilmedi.')
+            if type(s.get('insertPunch')) is not bool:
+                raise RuntimeError('Tak ve Şarj Et ayarı okunamadı.')
+            if s['insertPunch']==enabled:
+                return
+            a=s.get('chargeEl')
+            if enabled and (not isinstance(a,(int,float)) or not 6<=a<=min(32,limit)):
+                raise RuntimeError('Kayıtlı akım güvenlik sınırında değil.')
+            self.post('/api/charge/hardware/update/hardware/setting',
+                      {'type':2,'sn':self.sn,'insertPunch':enabled,
+                       'isEarthing':s['isEarthing'],'online':True},False)
+            # A successful response is not the same as readback; never resend.
+            for _ in range(3):
+                time.sleep(2)
+                try:
+                    if self.settings().get('insertPunch') is enabled:
+                        return
+                except Exception:
+                    continue
+            raise RuntimeError('Komut kabul edildi ancak ayar doğrulanamadı; HIMS uygulamasından kontrol edin.')
     def charge(self,start,limit):
         with self.lock:
             d=self.live()
-            if start and d['status']==7: return
-            if not start and d['status']!=7 and max(d['current'],d['current_l2'],d['current_l3'])<=.5 and d['power']<=.1: return
+            if start and d['status']==7: return d
+            if not start and d['status']!=7 and max(d['current'],d['current_l2'],d['current_l3'])<=.5 and d['power']<=.1: return d
             if start:
                 s=self.settings(); a=s.get('chargeEl')
                 if not s.get('hardwareOnline') or s.get('phasesNumber')!=1 or not isinstance(a,(int,float)) or not 6<=a<=limit: raise RuntimeError('Start blocked by current limit')
@@ -101,6 +135,6 @@ class Hims:
             except Exception: pass # never resend a write
             for _ in range(4):
                 time.sleep(5); d=self.live()
-                if start and d['status']==7: return
-                if not start and d['status']!=7 and max(d['current'],d['current_l2'],d['current_l3'])<=.5 and d['power']<=.1: return
+                if start and d['status']==7: return d
+                if not start and d['status']!=7 and max(d['current'],d['current_l2'],d['current_l3'])<=.5 and d['power']<=.1: return d
             raise RuntimeError('Charging state not verified')

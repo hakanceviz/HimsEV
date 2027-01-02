@@ -1,5 +1,7 @@
 # HimsEV
 
+<img src="hims-logo.webp" alt="HIMS cihaz markası" width="120">
+
 HIMS Charge için bağımsız, resmi olmayan Home Assistant entegrasyonu. HCDK-22-S ile bulut API üzerinden çalışır.
 
 ## HACS kurulumu
@@ -46,3 +48,16 @@ Doğrulama durumu son komut içindir, sürekli bir elektriksel koruma değildir.
 3. Aktif şarj sırasında 6–20 A aralığından güvenli bir değer seçin, uygulamadan ve gerçek akımdan kontrol edin.
 4. Bir oturumun bitmesini bekleyin ve raporlar bölümünde doğru tarih/enerji gösterildiğini kontrol edin.
 5. Otomatik durdurma ve internet kopması davranışını kontrollü olarak doğrulayın. Yalnızca yazılım denetimine güvenmeyin; cihaz/araç ve tesisat korumaları gereklidir.
+
+
+## 1.4.0 – Tek anahtarla hedefli şarj
+- Panel V26 ile **Hedefli şarj** anahtarı (mevcut `auto_stop` / Hedefte otomatik durdur varlığı) bir sonraki oturumu kurar. Şarjdan önce araçtaki gerçek başlangıç yüzdesini, hedefi ve net kapasiteyi girin; anahtarı açın, ister kullanıcı başlatsın ister cihaz kendiliğinden başlasın.
+- Plan açıldığında değerler sabitlenir. Her oturum bittiğinde, iptal edildiğinde veya güvenilir takip kesildiğinde plan otomatik kapanır; sonraki oturum için başlangıç yüzdesini yeniden girin. Planı kapatmak fiziksel şarjı durdurmaz; manuel durdurma her zaman mümkündür.
+- Mevcut eski planlar yükseltmede otomatik olarak silahlandırılmaz. Devam eden eski bir plan varsa kontrol gerekli olarak işaretlenir; şarj cihazına yükseltme sırasında yeni bir durdurma komutu gönderilmez.
+- Yeni oturumun başlangıcı yakın tarihli boşta ölçümü ve yeni sayaçla doğrulanır. Sayaç sıfırlanması, akım/faz uygunsuzluğu veya 90 saniyeden uzun ölçüm kesintisinde otomatik durdurma devre dışı kalır ve bildirim gösterilir. Fiziksel stop doğrulanamazsa komut otomatik tekrarlanmaz.
+- 6–32 A aralığı panelde seçilebilir. 20 A üstü panel onayı ister; **mevcut yapılandırılmış maksimum akımı aşan komutlar gönderilmez**. Bu sınır ayrıca entegrasyon ayarlarında, ancak tesisat uygunluğu uzman tarafından doğrulandığında değiştirilebilir. Onay elektriksel koruma değildir.
+- Paylaşılan marka logosu cihazın tanınması için panel başlığında ve bu belgede kullanılır. HimsEV bağımsız bir projedir, marka tarafından onaylanmış resmi uygulama değildir.
+
+### Tak ve Şarj Et
+- Yeni `switch` varlığı: Tak ve Şarj Et. Cihazın `insertPunch` ayarını okur; orijinal HIMS uygulamasından tespit edilen ayar komutunu kullanır. Yalnızca şarj aktif değilken değiştirilir. Açıkken araç kablosu bağlandığında cihazın kendi otomatik başlatma işlevi devrededir; hedefli plan ayrı anahtardır.
+- Ayar gönderilmeden önce mevcut şarj akımı/sınır ve cihaz durumu kontrol edilir. İlgisiz topraklama ayarına dokunulmaz. Komut tek kez gönderilir; ayar geri okunur, doğrulanmazsa kullanıcı bilgilendirilir. Gerçek otomatik başlama davranışı cihaz üzerinde ayrıca kontrol edilmelidir.

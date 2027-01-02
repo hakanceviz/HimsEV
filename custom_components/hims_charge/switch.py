@@ -7,9 +7,29 @@ class Charging(Base,SwitchEntity):
     async def control(self,start):
         c=self.coordinator
         if not self.available: raise HomeAssistantError('Cihaz çevrimdışı')
-        try: await self.hass.async_add_executor_job(c.api.charge,start,c.limit)
+        try: await c.smart.control(start)
         except Exception as e: raise HomeAssistantError(str(e)) from None
         finally: await c.async_request_refresh()
+    async def async_turn_on(self,**kwargs): await self.control(True)
+    async def async_turn_off(self,**kwargs): await self.control(False)
+class PlugAndCharge(Base,SwitchEntity):
+    @property
+    def available(self):
+        return super().available and type((self.coordinator.data or {}).get('insert_punch')) is bool
+    @property
+    def is_on(self):
+        return (self.coordinator.data or {}).get('insert_punch')
+    async def control(self,enabled):
+        c=self.coordinator
+        if not self.available:
+            raise HomeAssistantError('Tak ve Şarj Et ayarı okunamıyor.')
+        try:
+            async with c.smart.lock:
+                await self.hass.async_add_executor_job(c.api.set_plug_charge,enabled,c.limit)
+        except Exception as e:
+            raise HomeAssistantError(str(e)) from None
+        finally:
+            await c.async_request_refresh()
     async def async_turn_on(self,**kwargs): await self.control(True)
     async def async_turn_off(self,**kwargs): await self.control(False)
 class SmartToggle(Base,SwitchEntity):
@@ -17,12 +37,9 @@ class SmartToggle(Base,SwitchEntity):
     def is_on(self): return self.coordinator.smart.state[self.key]
     async def change(self,value):
         smart=self.coordinator.smart
-        async with smart.lock:
-            smart.state[self.key]=value
-            await smart.save()
-        self.coordinator.async_update_listeners()
+        await smart.set_mode(value, tracking_only=self.key=='auto_track')
     async def async_turn_on(self,**kwargs): await self.change(True)
     async def async_turn_off(self,**kwargs): await self.change(False)
 async def async_setup_entry(hass,entry,add):
     c=hass.data['hims_charge'][entry.entry_id]
-    add([Charging(c,'charge_switch','Şarj kontrolü'),SmartToggle(c,'auto_track','Otomatik şarj takibi'),SmartToggle(c,'auto_stop','Hedefte otomatik durdur')])
+    add([Charging(c,'charge_switch','Şarj kontrolü'),PlugAndCharge(c,'plug_and_charge','Tak ve Şarj Et'),SmartToggle(c,'auto_track','Otomatik şarj takibi'),SmartToggle(c,'auto_stop','Hedefte otomatik durdur')])

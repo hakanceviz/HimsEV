@@ -1,4 +1,10 @@
 # Changelog
+## 1.4.0
+- Explicit one-shot target mode, auto arm on verified new charging session, verified automatic stop.
+- Normal charging and manual stop remain independent.
+- 20 A warning in V26 dashboard, existing hard configured maximum preserved.
+- Plug-and-charge switch, confirmed cloud setting readback.
+- User-supplied brand logo in README/dashboard.
 ## 1.3.0
 - Full device current range (6–32 A), independent existing configured current limit.
 - Distinct requested setpoint and measured current.
