@@ -61,3 +61,7 @@ Doğrulama durumu son komut içindir, sürekli bir elektriksel koruma değildir.
 ### Tak ve Şarj Et
 - Yeni `switch` varlığı: Tak ve Şarj Et. Cihazın `insertPunch` ayarını okur; orijinal HIMS uygulamasından tespit edilen ayar komutunu kullanır. Yalnızca şarj aktif değilken değiştirilir. Açıkken araç kablosu bağlandığında cihazın kendi otomatik başlatma işlevi devrededir; hedefli plan ayrı anahtardır.
 - Ayar gönderilmeden önce mevcut şarj akımı/sınır ve cihaz durumu kontrol edilir. İlgisiz topraklama ayarına dokunulmaz. Komut tek kez gönderilir; ayar geri okunur, doğrulanmazsa kullanıcı bilgilendirilir. Gerçek otomatik başlama davranışı cihaz üzerinde ayrıca kontrol edilmelidir.
+
+### Entegrasyon logosu
+
+Home Assistant Core 2026.3 ve üzeri sürümlerde yerel marka görselleri `custom_components/hims_charge/brand/` içinden yüklenebilir. Güncellemeden sonra Home Assistant’ı yeniden başlatın ve tarayıcıyı yenileyin. Eski HACS katalog arayüzü yerel görselleri göstermeyebilir.

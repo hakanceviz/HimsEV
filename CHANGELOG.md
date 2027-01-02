@@ -1,3 +1,8 @@
+## v1.4.1
+
+- Home Assistant yerel entegrasyon simgesi ve logosu eklendi (standart ve yüksek çözünürlük).
+- Şarj kontrolü ve planlama değişmedi.
+
 # Changelog
 ## 1.4.0
 - Explicit one-shot target mode, auto arm on verified new charging session, verified automatic stop.
