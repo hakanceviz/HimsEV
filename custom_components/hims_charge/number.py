@@ -4,17 +4,21 @@ from .entity import Base
 class Current(Base,NumberEntity):
     _attr_native_min_value=6; _attr_native_step=1; _attr_native_unit_of_measurement='A'; _attr_mode='slider'
     @property
-    def native_max_value(self): return self.coordinator.limit
+    def native_max_value(self): return 32
     @property
     def native_value(self):
-        d=self.coordinator.data; return round(d['current']) if d['status']==7 else d.get('configured')
+        d=self.coordinator.data or {}; requested=d.get('requested_current'); configured=d.get('configured')
+        if d.get('current_command_status') in ('pending','measured_near_target','setting_confirmed','unverified','over_target','over_limit') and isinstance(requested,(int,float)) and 6<=requested<=32: return requested
+        if isinstance(configured,(int,float)) and 6<=configured<=32: return configured
+        current=d.get('current'); return round(current) if isinstance(current,(int,float)) and 6<=round(current)<=32 else None
     @property
     def extra_state_attributes(self):
         d=self.coordinator.data or {}
-        return {k:d.get(k) for k in ('requested_current','current_command_status','configured','current')}
+        return {**{k:d.get(k) for k in ('requested_current','current_command_status','configured','current')}, 'safe_limit':self.coordinator.limit, 'device_max':32}
     async def async_set_native_value(self,value):
         c=self.coordinator
         if not self.available: raise HomeAssistantError('Cihaz çevrimdışı')
+        if not 6 <= value <= min(32,c.limit) or int(value) != value: raise HomeAssistantError(f'Akım 6–{c.limit} A güvenlik sınırında olmalı; sınırı yalnızca tesisat uygunsa entegrasyon ayarlarından değiştirin.')
         try: await self.hass.async_add_executor_job(c.api.set_current,value,c.limit)
         except Exception as e: raise HomeAssistantError(str(e)) from None
         finally: c.hass.async_create_task(c.async_request_refresh())

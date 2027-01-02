@@ -1,8 +1,9 @@
 {
   "domain": "hims_charge",
   "name": "HIMS Charge",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "config_flow": true,
+  "dependencies": ["websocket_api"],
   "iot_class": "cloud_polling",
   "requirements": [
     "websocket-client==1.8.0",
