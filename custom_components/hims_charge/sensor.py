@@ -6,6 +6,11 @@ class Sensor(Base,SensorEntity):
         super().__init__(c,key,name); self._attr_native_unit_of_measurement=unit; self._attr_device_class=dc
         if key not in ('status','energy','duration','configured') and not key.startswith('smart_'): self._attr_state_class='measurement'
     @property
+    def extra_state_attributes(self):
+        if self.key == "voltage":
+            return {k:self.coordinator.data.get(k) for k in ("last_device_poll","voltage_raw")}
+        return None
+    @property
     def native_value(self): return self.coordinator.data.get(self.key)
 class SmartSensor(Sensor):
     @property

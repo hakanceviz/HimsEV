@@ -1,4 +1,6 @@
-import hashlib,json,time,threading
+import hashlib,json,time,threading,logging
+from datetime import datetime, timezone
+_LOGGER = logging.getLogger(__name__)
 from urllib.parse import urlencode
 import requests,websocket
 
@@ -43,7 +45,8 @@ class Hims:
         finally: w.close()
     def live(self):
         a=self.ws('AA0201','81'); n=lambda i:int.from_bytes(a[i:i+2],'big')
-        return dict(status=a[5],voltage=n(6),current=n(8)/10,current_l2=n(12)/10,current_l3=n(16)/10,power=n(20)/10,energy=n(22)/100,temperature=int.from_bytes(a[31:32],'big',signed=True),duration=a[18]*60+a[19])
+        _LOGGER.debug('HIMS live 81: voltage bytes=%s decoded=%s V current=%s A', a[6:8].hex(), n(6), n(8)/10)
+        return dict(status=a[5],voltage=n(6),current=n(8)/10,current_l2=n(12)/10,current_l3=n(16)/10,power=n(20)/10,energy=n(22)/100,temperature=int.from_bytes(a[31:32],'big',signed=True),duration=a[18]*60+a[19],last_device_poll=datetime.now(timezone.utc).isoformat(),voltage_raw=a[6:8].hex())
     def poll(self):
         with self.lock:
             try: d=self.live()
