@@ -12,4 +12,17 @@ class Charging(Base,SwitchEntity):
         finally: await c.async_request_refresh()
     async def async_turn_on(self,**kwargs): await self.control(True)
     async def async_turn_off(self,**kwargs): await self.control(False)
-async def async_setup_entry(hass,entry,add): add([Charging(hass.data['hims_charge'][entry.entry_id],'charge_switch','Şarj kontrolü')])
+class SmartToggle(Base,SwitchEntity):
+    @property
+    def is_on(self): return self.coordinator.smart.state[self.key]
+    async def change(self,value):
+        smart=self.coordinator.smart
+        async with smart.lock:
+            smart.state[self.key]=value
+            await smart.save()
+        self.coordinator.async_update_listeners()
+    async def async_turn_on(self,**kwargs): await self.change(True)
+    async def async_turn_off(self,**kwargs): await self.change(False)
+async def async_setup_entry(hass,entry,add):
+    c=hass.data['hims_charge'][entry.entry_id]
+    add([Charging(c,'charge_switch','Şarj kontrolü'),SmartToggle(c,'auto_track','Otomatik şarj takibi'),SmartToggle(c,'auto_stop','Hedefte otomatik durdur')])

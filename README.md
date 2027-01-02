@@ -13,3 +13,6 @@ Deneysel sürüm: Home Assistant/HACS üzerinde henüz doğrulanmamıştır. Ak�
 
 ## 1.1.0 – Akıllı şarj (deneme sürümü)
 Normal şarjı başlatın, net kapasiteyi, o andaki gerçek doluluğu ve hedefi girin. Hedefli şarj takibini başlat düğmesine basın. Sayaç başlangıcı bu anda alınır. İlk verim tahmini %90. Hedefe ulaşıldığında durdurma komutu gönderilir. Gerçek bitiş yüzdesini girip Verimliliği öğren düğmesine basarak sonraki oturum için tahmini güncelleyin. Araç profilini isimle kaydedip yükleyebilirsiniz. Planı iptal etmek fiziksel şarjı durdurmaz. Sayaç sıfırlanırsa veya şarj kesilirse plan belirsiz olarak işaretlenir; manuel kontrol gerekir. İnternet kesintisinde durdurma garanti değildir. Araç içi şarj sınırını ayrıca kullanın. Gerçek SOC okunmaz. 20 A varsayılan yazılımsal sınırdır.
+
+## 1.2.0 test release
+Automatic tracking starts on a charging transition; baseline is first observed energy. Automatic stop defaults off and requires manual confirmation via the existing arm button. Plug-and-charge write is not implemented pending physical verification.

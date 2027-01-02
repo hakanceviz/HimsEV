@@ -7,7 +7,7 @@ import logging
 class Smart:
     def __init__(self,c):
         self.c=c; self.store=Store(c.hass,1,'hims_smart_'+c.entry.entry_id)
-        self.lock=asyncio.Lock(); self.state={'capacity':37.3,'initial':20,'target':80,'efficiency':90,'final':80,'phase':'idle','used':0,'profiles':{},'profile':'Fiat 500e'}
+        self.lock=asyncio.Lock(); self.state={'capacity':37.3,'initial':20,'target':80,'efficiency':90,'final':80,'phase':'idle','used':0,'profiles':{},'profile':'Fiat 500e','auto_track':True,'auto_stop':False,'confirmed':False,'was_charging':False}
     async def load(self):
         self.state.update(await self.store.async_load() or {})
     async def save(self): await self.store.async_save(self.state)
@@ -25,13 +25,15 @@ class Smart:
         async with self.lock:
             s=self.state
             if key=='arm':
-                if s['phase'] in ('active','stopping','uncertain'): raise HomeAssistantError('Mevcut planı sonlandırın.')
+                if s['phase'] in ('stopping','uncertain'): raise HomeAssistantError('Mevcut planı sonlandırın.')
+                if s['phase']=='active':
+                    s['confirmed']=True; await self.save(); self.c.async_update_listeners(); return
                 if not self.c.last_update_success: raise HomeAssistantError('Cihaz çevrimdışı')
                 d=await self.c.hass.async_add_executor_job(self.c.api.poll)
                 if d['status']!=7: raise HomeAssistantError('Önce normal şarjı başlatın.')
                 if d['current']>self.c.limit or d['current_l2']>.5 or d['current_l3']>.5: raise HomeAssistantError('Akım veya faz sınırı uygun değil.')
                 if not 0<=s['initial']<s['target']<=100: raise HomeAssistantError('Hedef başlangıçtan büyük olmalı.')
-                s.update(plan={k:s[k] for k in ('capacity','initial','target','efficiency','profile')},used=0,last=d['energy'],duration=d['duration'],phase='active'); await self.save()
+                s.update(plan={k:s[k] for k in ('capacity','initial','target','efficiency','profile')},used=0,last=d['energy'],duration=d['duration'],phase='active',confirmed=True,was_charging=True); await self.save()
             elif key=='cancel':
                 s['phase']='cancelled'; await self.save(); await self.notify('Plan iptal edildi. Şarj otomatik durdurulmadı.')
             elif key=='learn':
@@ -49,6 +51,13 @@ class Smart:
     async def tick(self,d):
         async with self.lock:
             s=self.state
+            charging=d['status']==7
+            rising=charging and not s['was_charging']
+            s['was_charging']=charging
+            if rising and s['auto_track'] and s['phase'] not in ('active','stopping','uncertain'):
+                if 0<=s['initial']<s['target']<=100:
+                    s.update(plan={k:s[k] for k in ('capacity','initial','target','efficiency','profile')},used=0,last=d['energy'],duration=d['duration'],phase='active',confirmed=False)
+            await self.save()
             if s['phase'] not in ('active','stopping','uncertain'): return
             if s['phase'] in ('stopping','uncertain'):
                 if d['status']!=7 and max(d['current'],d['current_l2'],d['current_l3'])<=.5 and d['power']<=.1:
@@ -58,7 +67,7 @@ class Smart:
                 s['phase']='uncertain'; await self.save(); await self.notify('Oturum sayacı sıfırlandı. Enerji takibi güvenilir değil; şarjı kontrol edin.'); return
             s['used']+=max(0,d['energy']-s['last']); s['last']=d['energy']; s['duration']=d['duration']; await self.save()
             p=s['plan']; required=p['capacity']*(p['target']-p['initial'])/p['efficiency']
-            if s['used']>=required:
+            if s['used']>=required and s['auto_stop'] and s['confirmed'] and d['status']==7:
                 s['phase']='stopping'; await self.save()
                 try:
                     await self.c.hass.async_add_executor_job(self.c.api.charge,False,self.c.limit)
@@ -66,4 +75,4 @@ class Smart:
                 except Exception:
                     await self.notify('Durdurma doğrulanamadı! HIMS uygulamasından kontrol edin. Komut otomatik tekrarlanmayacak.')
             elif d['status']!=7:
-                s['phase']='uncertain'; await self.save(); await self.notify('Şarj kesildi. Planı ve gerçek batarya yüzdesini kontrol edin.')
+                s['phase']='interrupted'; s['confirmed']=False; await self.save(); await self.notify('Şarj kesildi. Planı ve gerçek batarya yüzdesini kontrol edin.')

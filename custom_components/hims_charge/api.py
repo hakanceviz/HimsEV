@@ -50,7 +50,7 @@ class Hims:
             except Exception: self.login(); d=self.live()
             try: s=self.settings()
             except Exception: s={}
-            d.update(configured=s.get('chargeEl'),online=True); return d
+            d.update(configured=s.get('chargeEl'),insert_punch=s.get('insertPunch'),online=True); return d
     def set_current(self,value,limit):
         with self.lock:
             if not 6<=value<=min(32,limit) or int(value)!=value: raise ValueError('Current limit')
