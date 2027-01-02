@@ -1,1 +1,30 @@
-{"config":{"step":{"user":{"title":"HIMS Charge kurulumu","data":{"email":"E-posta","password":"Şifre","limit":"Maksimum akım (A)"}}},"error":{"cannot_connect":"HIMS bağlantısı kurulamadı"},"abort":{"already_configured":"Cihaz zaten ekli"}},"options":{"step":{"init":{"title":"Akım sınırı","data":{"limit":"Maksimum akım (A)"}}}}}
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HIMS Charge kurulumu",
+        "data": {
+          "email": "E-posta",
+          "password": "Şifre",
+          "limit": "Maksimum akım (A)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "HIMS bağlantısı kurulamadı"
+    },
+    "abort": {
+      "already_configured": "Cihaz zaten ekli"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Tesisat akım sınırı",
+        "data": {
+          "limit": "Tesisat maksimum akımı (A)"
+        }
+      }
+    }
+  }
+}

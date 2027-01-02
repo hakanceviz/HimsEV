@@ -6,6 +6,7 @@ from .api import Hims
 from .smart import Smart
 from .history import SessionHistory
 from .report_api import history_command
+from .limit_api import set_installation_limit
 from homeassistant.components import websocket_api
 DOMAIN='hims_charge'; PLATFORMS=['sensor','binary_sensor','number','switch','button','text']
 class Coordinator(DataUpdateCoordinator):
@@ -29,6 +30,7 @@ class Coordinator(DataUpdateCoordinator):
         except Exception as e: raise UpdateFailed(type(e).__name__) from None
 async def async_setup(hass,config):
     websocket_api.async_register_command(hass,history_command)
+    websocket_api.async_register_command(hass,set_installation_limit)
     return True
 async def async_setup_entry(hass,entry):
     api=Hims(entry.data['email'],entry.data['password'])

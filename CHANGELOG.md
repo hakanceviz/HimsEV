@@ -15,3 +15,7 @@
 - Distinct requested setpoint and measured current.
 - Persistent local session history and authenticated, paginated date-range query.
 - Existing smart charging and entity unique IDs preserved.
+
+## 1.4.2
+- Panelden yönetici onayıyla kalıcı tesisat akım sınırı ayarı; aktif şarjda ve uyumsuz kayıtlı akımda engelleme.
+- Akım komutlarıyla sınır güncellemesini aynı kilitle sıralama.

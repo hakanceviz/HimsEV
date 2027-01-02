@@ -65,3 +65,14 @@ Doğrulama durumu son komut içindir, sürekli bir elektriksel koruma değildir.
 ### Entegrasyon logosu
 
 Home Assistant Core 2026.3 ve üzeri sürümlerde yerel marka görselleri `custom_components/hims_charge/brand/` içinden yüklenebilir. Güncellemeden sonra Home Assistant’ı yeniden başlatın ve tarayıcıyı yenileyin. Eski HACS katalog arayüzü yerel görselleri göstermeyebilir.
+
+## 1.4.2 – Tesisat akım sınırı
+Panel V35: Şarj yönetiminde yöneticiye özel **Sınırı düzenle** seçeneği.
+6–32 A tam sayı sınırı, mevcut sınır ve açık kullanıcı onayı ile
+`hims_charge/set_installation_limit` komutuna gönderilir. Sunucuda yönetici
+yetkisi ve cihaz kimliği kontrol edilir. Şarjın boşta olduğu ve kayıtlı akımın
+yeni sınırla uyumu doğrulanmadan kaydedilmez. Entegrasyonun mevcut `limit`
+seçeneği kalıcı olarak güncellenir; cihazın şarj akımı kendiliğinden değişmez.
+Yeni sınır yalnızca elektrik tesisatının uygunluğu uzman tarafından
+doğrulandıktan sonra belirlenmelidir. Varsayılan değer 20 A olarak kalır.
+20 A üzeri şarj akımı seçimi ayrıca onay gerektirir.

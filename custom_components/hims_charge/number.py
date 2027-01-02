@@ -18,8 +18,10 @@ class Current(Base,NumberEntity):
     async def async_set_native_value(self,value):
         c=self.coordinator
         if not self.available: raise HomeAssistantError('Cihaz çevrimdışı')
-        if not 6 <= value <= min(32,c.limit) or int(value) != value: raise HomeAssistantError(f'Akım 6–{c.limit} A güvenlik sınırında olmalı; sınırı yalnızca tesisat uygunsa entegrasyon ayarlarından değiştirin.')
-        try: await self.hass.async_add_executor_job(c.api.set_current,value,c.limit)
+        try:
+            async with c.smart.lock:
+                if not 6 <= value <= min(32,c.limit) or int(value) != value: raise HomeAssistantError(f'Akım 6–{c.limit} A güvenlik sınırında olmalı; sınırı yalnızca tesisat uygunsa entegrasyon ayarlarından değiştirin.')
+                await self.hass.async_add_executor_job(c.api.set_current,value,c.limit)
         except Exception as e: raise HomeAssistantError(str(e)) from None
         finally: c.hass.async_create_task(c.async_request_refresh())
 class SmartNumber(Base,NumberEntity):
