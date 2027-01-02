@@ -10,3 +10,6 @@ Voltaj, akım, güç, oturum enerjisi, sıcaklık, süre, şarj başlatma/durdur
 
 ## Uyarılar
 Deneysel sürüm: Home Assistant/HACS üzerinde henüz doğrulanmamıştır. Akım ayarı aktif şarjda doğrulanır; kayıtlı akım gecikmeli olabilir. Yazılımsal sınır elektriksel koruma veya dinamik yük dengeleme değildir. Tesisatınıza uygun sınırı belirleyin. Bulut hizmeti ve internet gerekir. HIMS ile resmi bağlantısı yoktur. Kimlik bilgilerini veya tokenları hata bildirimlerinde paylaşmayın.
+
+## 1.1.0 – Akıllı şarj (deneme sürümü)
+Normal şarjı başlatın, net kapasiteyi, o andaki gerçek doluluğu ve hedefi girin. Hedefli şarj takibini başlat düğmesine basın. Sayaç başlangıcı bu anda alınır. İlk verim tahmini %90. Hedefe ulaşıldığında durdurma komutu gönderilir. Gerçek bitiş yüzdesini girip Verimliliği öğren düğmesine basarak sonraki oturum için tahmini güncelleyin. Araç profilini isimle kaydedip yükleyebilirsiniz. Planı iptal etmek fiziksel şarjı durdurmaz. Sayaç sıfırlanırsa veya şarj kesilirse plan belirsiz olarak işaretlenir; manuel kontrol gerekir. İnternet kesintisinde durdurma garanti değildir. Araç içi şarj sınırını ayrıca kullanın. Gerçek SOC okunmaz. 20 A varsayılan yazılımsal sınırdır.

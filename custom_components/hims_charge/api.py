@@ -65,7 +65,7 @@ class Hims:
         with self.lock:
             d=self.live()
             if start and d['status']==7: return
-            if not start and d['status']!=7 and max(d['current'],d['current_l2'],d['current_l3'])<=.5: return
+            if not start and d['status']!=7 and max(d['current'],d['current_l2'],d['current_l3'])<=.5 and d['power']<=.1: return
             if start:
                 s=self.settings(); a=s.get('chargeEl')
                 if not s.get('hardwareOnline') or s.get('phasesNumber')!=1 or not isinstance(a,(int,float)) or not 6<=a<=limit: raise RuntimeError('Start blocked by current limit')
