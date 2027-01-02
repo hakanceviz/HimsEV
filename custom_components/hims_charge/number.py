@@ -8,12 +8,16 @@ class Current(Base,NumberEntity):
     @property
     def native_value(self):
         d=self.coordinator.data; return round(d['current']) if d['status']==7 else d.get('configured')
+    @property
+    def extra_state_attributes(self):
+        d=self.coordinator.data or {}
+        return {k:d.get(k) for k in ('requested_current','current_command_status','configured','current')}
     async def async_set_native_value(self,value):
         c=self.coordinator
         if not self.available: raise HomeAssistantError('Cihaz çevrimdışı')
         try: await self.hass.async_add_executor_job(c.api.set_current,value,c.limit)
         except Exception as e: raise HomeAssistantError(str(e)) from None
-        finally: await c.async_request_refresh()
+        finally: c.hass.async_create_task(c.async_request_refresh())
 class SmartNumber(Base,NumberEntity):
     _attr_mode='box'
     def __init__(self,c,key,name,lo,hi,step,unit):

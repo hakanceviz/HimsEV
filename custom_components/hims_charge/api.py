@@ -7,7 +7,7 @@ import requests,websocket
 class Hims:
     def __init__(self,email,password):
         self.email=email.strip(); self.digest=hashlib.md5((password+self.email.lower()).encode()).hexdigest()
-        self.s=requests.Session(); self.s.headers.update({'Content-Type':'application/json','timeZone':'Europe/Istanbul','appName':'Hims Charge','appVersion':'2.0.42'}); self.lock=threading.RLock(); self.token=None
+        self.s=requests.Session(); self.s.headers.update({'Content-Type':'application/json','timeZone':'Europe/Istanbul','appName':'Hims Charge','appVersion':'2.0.42'}); self.lock=threading.RLock(); self.token=None; self._current_request=None
     def post(self,path,data,read=True):
         for attempt in range(2 if read else 1):
             r=self.s.post('https://www.aefa-ev.com'+path,json=data,timeout=15)
@@ -53,17 +53,41 @@ class Hims:
             except Exception: self.login(); d=self.live()
             try: s=self.settings()
             except Exception: s={}
-            d.update(configured=s.get('chargeEl'),insert_punch=s.get('insertPunch'),online=True); return d
+            d.update(configured=s.get('chargeEl'),insert_punch=s.get('insertPunch'),online=True)
+            self._verify_current(d)
+            return d
+    def _verify_current(self,d):
+        # Only fresh device telemetry can verify physical current. Cloud acceptance
+        # and saved settings are separate, since the car may draw less than requested.
+        req=self._current_request
+        if req is None:
+            d.update(current_command_status='no_request',requested_current=None)
+            return
+        target=req['target']
+        if req['status'] in ('pending','unverified','over_target'):
+            current=d['current']
+            if d['status']==7 and current>req['limit']:
+                req['status']='over_limit'
+                _LOGGER.warning('Measured current %.1f A exceeds configured software limit %s A; check charger',current,req['limit'])
+            elif d['status']==7 and abs(current-target)<=1:
+                req['status']='measured_near_target'
+            elif d['status']!=7 and d.get('configured')==target:
+                req['status']='setting_confirmed'
+            elif time.monotonic()>=req['deadline']:
+                status='over_target' if d['status']==7 and current>target+1 else 'unverified'
+                if req['status']!=status:
+                    _LOGGER.warning('Current request %s A accepted by HIMS, device measurement does not confirm it (%.1f A); check charger if needed',target,current)
+                req['status']=status
+        d.update(current_command_status=req['status'],requested_current=target)
     def set_current(self,value,limit):
         with self.lock:
             if not 6<=value<=min(32,limit) or int(value)!=value: raise ValueError('Current limit')
             s=self.settings()
             if s.get('phasesNumber')!=1 or not s.get('hardwareOnline'): raise RuntimeError('Single phase online device required')
             self.post('/api/charge/hardware/update/hardware/chargeel',{'type':1,'sn':self.sn,'el':int(value),'online':True,'phasesNumber':1},False)
-            for _ in range(4):
-                time.sleep(5); d=self.live()
-                if d['status']==7 and abs(d['current']-value)<=1: return
-            raise RuntimeError('Current not physically verified; check app')
+            # Do not resend the write or report a failed service call merely because
+            # telemetry is delayed. The normal poll confirms the result separately.
+            self._current_request={'target':int(value),'limit':limit,'deadline':time.monotonic()+60,'status':'pending'}
     def charge(self,start,limit):
         with self.lock:
             d=self.live()
